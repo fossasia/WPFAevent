@@ -1,0 +1,53 @@
+name: Auto Reply to Assign Requests
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  auto-reply:
+    runs-on: ubuntu-latest
+    env:
+      ASSIGN_KEYWORDS: |
+        assign this to me
+        please assign
+        assign me
+        can you assign
+        assign to me
+        can i be assigned
+        may i be assigned
+        could you assign
+      ASSIGN_RESPONSE: |
+        Please go ahead and create a PR when you are ready. We do not formally assign issues. Contributors are free to pick up any open issue based on their availability. You can open a PR or even a draft PR to let others know that you’re working on it.
+    steps:
+      - name: Check for assign request and comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.payload.issue.pull_request) return;
+            if (context.payload.comment.user.type === 'Bot') return;
+
+            const assignKeywords = process.env.ASSIGN_KEYWORDS
+              .split('\n').map(k => k.trim()).filter(Boolean);
+
+            const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const assignPatterns = assignKeywords.map(
+              k => new RegExp(`\\b${escape(k)}\\b`, 'i')
+            );
+
+            const commentBody = context.payload.comment.body;
+            if (!assignPatterns.some(p => p.test(commentBody))) return;
+
+            const commenter = context.payload.comment.user.login;
+            const response = `@${commenter} ${process.env.ASSIGN_RESPONSE}`;
+
+            await github.rest.issues.createComment({
+              issue_number: context.payload.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: response
+            });
