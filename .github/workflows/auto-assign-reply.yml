@@ -1,0 +1,76 @@
+name: Auto Reply to Assign Requests
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  auto-reply:
+    runs-on: ubuntu-latest
+    # Skip PR comments, bots, and closed issues early
+    if: >
+      github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
+      github.event.comment.user.type != 'Bot'
+    env:
+      # Only phrases that clearly ask for an issue assignee
+      ASSIGN_KEYWORDS: |
+        assign this to me
+        assign this issue to me
+        assign me
+        assign me this issue
+        assign to me
+        can you assign this to me
+        can you assign me
+        could you assign this to me
+        could you assign me
+        please assign this to me
+        please assign me
+        can i be assigned
+        may i be assigned
+      ASSIGN_RESPONSE: |
+        Please go ahead and create a PR when you are ready. We do not formally assign issues. Contributors are free to pick up any open issue based on their availability. You can open a PR or even a draft PR to let others know that you’re working on it.
+    steps:
+      - name: Check for assign request and comment
+        # Pinned to a full commit SHA (v7.0.1). Verify it yourself, see note below.
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.issue.number;
+            const comment = context.payload.comment;
+
+            const assignKeywords = process.env.ASSIGN_KEYWORDS
+              .split('\n').map(k => k.trim()).filter(Boolean);
+
+            const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const assignPatterns = assignKeywords.map(
+              k => new RegExp(`\\b${escape(k)}\\b`, 'i')
+            );
+
+            if (!assignPatterns.some(p => p.test(comment.body))) return;
+
+            // Idempotency: hidden marker tied to the triggering comment ID
+            const marker = `<!-- auto-assign-reply:${comment.id} -->`;
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              { owner, repo, issue_number, per_page: 100 }
+            );
+            if (comments.some(c => c.body && c.body.includes(marker))) {
+              core.info('Already replied to this comment, skipping.');
+              return;
+            }
+
+            const response = `@${comment.user.login} ${process.env.ASSIGN_RESPONSE.trim()}\n\n${marker}`;
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body: response
+            });
