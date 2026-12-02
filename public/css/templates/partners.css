@@ -83,8 +83,8 @@
 		#f7fafc;
 	border-bottom: 1px solid var(--event-line);
 	display: flex;
+	height: calc(var(--partner-logo-size, 160px) + 40px);
 	justify-content: center;
-	min-height: 148px;
 	padding: 20px 24px;
 }
 
@@ -364,7 +364,7 @@
 	font-size: 0.84rem;
 	font-weight: 900;
 	line-height: 1;
-	margin-top: 12px;
+	margin-top: auto;
 	padding: 8px 10px;
 }
 
