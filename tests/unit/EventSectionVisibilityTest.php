@@ -38,7 +38,7 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 	public function tearDown(): void {
 		$store = new Wpfaevent_Eventyay_Dashboard_Store();
 
-		foreach ( array( 'speakers', 'schedule' ) as $dataset ) {
+		foreach ( array( 'speakers', 'schedule', 'sponsors' ) as $dataset ) {
 			$path = $store->get_dashboard_json_path( $dataset . '-' . $this->event_id . '.json' );
 
 			if ( $path && file_exists( $path ) ) {
