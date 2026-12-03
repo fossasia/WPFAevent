@@ -230,6 +230,8 @@ class Wpfaevent_Public {
 		$event_base_version      = file_exists( $event_base_path ) ? (string) filemtime( $event_base_path ) : $this->version;
 		$speakers_script_path    = WPFAEVENT_PATH . 'public/js/wpfaevent-speakers.js';
 		$speakers_script_version = file_exists( $speakers_script_path ) ? (string) filemtime( $speakers_script_path ) : $this->version;
+		$partners_css_path       = WPFAEVENT_PATH . 'public/css/templates/partners.css';
+		$partners_css_version    = file_exists( $partners_css_path ) ? (string) filemtime( $partners_css_path ) : $this->version;
 
 		wp_register_style(
 			$this->plugin_name,
@@ -363,7 +365,7 @@ class Wpfaevent_Public {
 				$this->plugin_name . '-navigation',
 				$this->plugin_name . '-pagination',
 			),
-			$this->version,
+			$partners_css_version,
 			'all'
 		);
 

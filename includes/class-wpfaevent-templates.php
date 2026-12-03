@@ -756,8 +756,10 @@ class Wpfaevent_Templates {
 	 * @return void
 	 */
 	private static function register_block_assets() {
-		$event_base_path    = WPFAEVENT_PATH . 'public/css/templates/event-base.css';
-		$event_base_version = file_exists( $event_base_path ) ? (string) filemtime( $event_base_path ) : WPFAEVENT_VERSION;
+		$event_base_path      = WPFAEVENT_PATH . 'public/css/templates/event-base.css';
+		$event_base_version   = file_exists( $event_base_path ) ? (string) filemtime( $event_base_path ) : WPFAEVENT_VERSION;
+		$partners_css_path    = WPFAEVENT_PATH . 'public/css/templates/partners.css';
+		$partners_css_version = file_exists( $partners_css_path ) ? (string) filemtime( $partners_css_path ) : WPFAEVENT_VERSION;
 
 		wp_register_style(
 			'wpfaevent',
@@ -843,7 +845,7 @@ class Wpfaevent_Templates {
 			'wpfaevent-partners',
 			WPFAEVENT_URL . 'public/css/templates/partners.css',
 			array( 'wpfaevent', 'wpfaevent-event-base', 'wpfaevent-navigation', 'wpfaevent-pagination' ),
-			WPFAEVENT_VERSION,
+			$partners_css_version,
 			'all'
 		);
 
