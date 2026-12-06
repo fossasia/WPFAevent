@@ -38,7 +38,7 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 	public function tearDown(): void {
 		$store = new Wpfaevent_Eventyay_Dashboard_Store();
 
-		foreach ( array( 'speakers', 'schedule', 'sponsors' ) as $dataset ) {
+		foreach ( array( 'speakers', 'schedule', 'sponsors', 'exhibitors' ) as $dataset ) {
 			$path = $store->get_dashboard_json_path( $dataset . '-' . $this->event_id . '.json' );
 
 			if ( $path && file_exists( $path ) ) {
@@ -60,19 +60,20 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The event facts panel does not list speaker or sponsor counts for an empty event.
+	 * The event facts panel does not list member counts for an empty event.
 	 */
-	public function test_event_facts_panel_omits_speaker_and_sponsor_counts_when_empty() {
+	public function test_event_facts_panel_omits_member_counts_when_empty() {
 		$facts = $this->get_event_facts_markup( $this->render_event_template() );
 
 		$this->assertStringNotContainsString( '<dt>Speakers</dt>', $facts );
 		$this->assertStringNotContainsString( '<dt>Sponsors</dt>', $facts );
+		$this->assertStringNotContainsString( '<dt>Exhibitors</dt>', $facts );
 	}
 
 	/**
-	 * The event facts panel does not list speaker or sponsor counts when both have data.
+	 * The event facts panel does not list member counts when speakers, sponsors, and exhibitors have data.
 	 */
-	public function test_event_facts_panel_omits_speaker_and_sponsor_counts_when_populated() {
+	public function test_event_facts_panel_omits_member_counts_when_populated() {
 		$speaker_id = $this->factory->post->create(
 			array(
 				'post_title'  => 'Counted Speaker',
@@ -98,13 +99,24 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 			)
 		);
 
+		$this->write_dashboard_json(
+			'exhibitors',
+			array(
+				array(
+					'name' => 'Counted Exhibitor',
+				),
+			)
+		);
+
 		$output = $this->render_event_template();
 		$facts  = $this->get_event_facts_markup( $output );
 
 		$this->assertStringContainsString( 'Counted Speaker', $output );
 		$this->assertStringContainsString( 'Counted Sponsor', $output );
+		$this->assertStringContainsString( 'Counted Exhibitor', $output );
 		$this->assertStringNotContainsString( '<dt>Speakers</dt>', $facts );
 		$this->assertStringNotContainsString( '<dt>Sponsors</dt>', $facts );
+		$this->assertStringNotContainsString( '<dt>Exhibitors</dt>', $facts );
 	}
 
 	/**

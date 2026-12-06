@@ -331,12 +331,6 @@ if ( $show_ticket_widget ) {
 								<dd><?php echo esc_html( $event_language_label ); ?></dd>
 							</div>
 						<?php endif; ?>
-						<?php if ( ! empty( $visible_exhibitors ) ) : ?>
-							<div>
-								<dt><?php esc_html_e( 'Exhibitors', 'wpfaevent' ); ?></dt>
-								<dd><?php echo esc_html( number_format_i18n( count( $visible_exhibitors ) ) ); ?></dd>
-							</div>
-						<?php endif; ?>
 						<?php if ( ! empty( $first_schedule['time_label'] ) ) : ?>
 							<div>
 								<dt><?php esc_html_e( 'Starts', 'wpfaevent' ); ?></dt>
