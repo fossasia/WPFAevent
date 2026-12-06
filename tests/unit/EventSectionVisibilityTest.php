@@ -38,7 +38,7 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 	public function tearDown(): void {
 		$store = new Wpfaevent_Eventyay_Dashboard_Store();
 
-		foreach ( array( 'speakers', 'schedule' ) as $dataset ) {
+		foreach ( array( 'speakers', 'schedule', 'sponsors', 'exhibitors' ) as $dataset ) {
 			$path = $store->get_dashboard_json_path( $dataset . '-' . $this->event_id . '.json' );
 
 			if ( $path && file_exists( $path ) ) {
@@ -57,6 +57,66 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 
 		$this->assertStringNotContainsString( 'id="wpfa-event-speakers-title"', $output );
 		$this->assertStringNotContainsString( 'id="wpfa-event-schedule-title"', $output );
+	}
+
+	/**
+	 * The event facts panel does not list member counts for an empty event.
+	 */
+	public function test_event_facts_panel_omits_member_counts_when_empty() {
+		$facts = $this->get_event_facts_markup( $this->render_event_template() );
+
+		$this->assertStringNotContainsString( '<dt>Speakers</dt>', $facts );
+		$this->assertStringNotContainsString( '<dt>Sponsors</dt>', $facts );
+		$this->assertStringNotContainsString( '<dt>Exhibitors</dt>', $facts );
+	}
+
+	/**
+	 * The event facts panel does not list member counts when speakers, sponsors, and exhibitors have data.
+	 */
+	public function test_event_facts_panel_omits_member_counts_when_populated() {
+		$speaker_id = $this->factory->post->create(
+			array(
+				'post_title'  => 'Counted Speaker',
+				'post_type'   => 'wpfa_speaker',
+				'post_status' => 'publish',
+			)
+		);
+
+		update_post_meta( $this->event_id, 'wpfa_event_speakers', array( $speaker_id ) );
+		update_post_meta( $speaker_id, 'wpfa_speaker_events', array( $this->event_id ) );
+
+		$this->write_dashboard_json(
+			'sponsors',
+			array(
+				array(
+					'group_name' => 'Sponsors',
+					'sponsors'   => array(
+						array(
+							'name' => 'Counted Sponsor',
+						),
+					),
+				),
+			)
+		);
+
+		$this->write_dashboard_json(
+			'exhibitors',
+			array(
+				array(
+					'name' => 'Counted Exhibitor',
+				),
+			)
+		);
+
+		$output = $this->render_event_template();
+		$facts  = $this->get_event_facts_markup( $output );
+
+		$this->assertStringContainsString( 'Counted Speaker', $output );
+		$this->assertStringContainsString( 'Counted Sponsor', $output );
+		$this->assertStringContainsString( 'Counted Exhibitor', $output );
+		$this->assertStringNotContainsString( '<dt>Speakers</dt>', $facts );
+		$this->assertStringNotContainsString( '<dt>Sponsors</dt>', $facts );
+		$this->assertStringNotContainsString( '<dt>Exhibitors</dt>', $facts );
 	}
 
 	/**
@@ -350,5 +410,17 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 		include WPFAEVENT_PATH . 'public/templates/single-wpfa-event.php';
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Extract the event facts panel markup from rendered template output.
+	 *
+	 * @param string $output Rendered event template markup.
+	 * @return string Facts panel markup.
+	 */
+	private function get_event_facts_markup( $output ) {
+		$this->assertSame( 1, preg_match( '~<dl class="wpfa-event-facts">(.*?)</dl>~s', $output, $matches ) );
+
+		return $matches[0];
 	}
 }

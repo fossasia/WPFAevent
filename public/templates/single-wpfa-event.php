@@ -40,8 +40,6 @@ $register_url                      = $event_data['register_url'];
 $register_text                     = $event_data['register_text'];
 $event_google_url                  = $event_data['event_google_url'];
 $event_calendar_url                = $event_data['event_calendar_url'];
-$speaker_count                     = $event_data['speaker_count'];
-$sponsor_count                     = $event_data['sponsor_count'];
 $visible_exhibitors                = $event_data['visible_exhibitors'];
 $first_schedule                    = $event_data['first_schedule'];
 $wpfa_event_nav_items              = $event_data['wpfa_event_nav_items'];
@@ -331,22 +329,6 @@ if ( $show_ticket_widget ) {
 							<div>
 								<dt><?php esc_html_e( 'Languages', 'wpfaevent' ); ?></dt>
 								<dd><?php echo esc_html( $event_language_label ); ?></dd>
-							</div>
-						<?php endif; ?>
-						<div>
-							<dt><?php esc_html_e( 'Speakers', 'wpfaevent' ); ?></dt>
-							<dd><?php echo esc_html( number_format_i18n( $speaker_count ) ); ?></dd>
-						</div>
-						<?php if ( $sponsor_count ) : ?>
-							<div>
-								<dt><?php esc_html_e( 'Sponsors', 'wpfaevent' ); ?></dt>
-								<dd><?php echo esc_html( number_format_i18n( $sponsor_count ) ); ?></dd>
-							</div>
-						<?php endif; ?>
-						<?php if ( ! empty( $visible_exhibitors ) ) : ?>
-							<div>
-								<dt><?php esc_html_e( 'Exhibitors', 'wpfaevent' ); ?></dt>
-								<dd><?php echo esc_html( number_format_i18n( count( $visible_exhibitors ) ) ); ?></dd>
 							</div>
 						<?php endif; ?>
 						<?php if ( ! empty( $first_schedule['time_label'] ) ) : ?>
