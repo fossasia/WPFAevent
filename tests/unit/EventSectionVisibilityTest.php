@@ -38,7 +38,7 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 	public function tearDown(): void {
 		$store = new Wpfaevent_Eventyay_Dashboard_Store();
 
-		foreach ( array( 'speakers', 'schedule' ) as $dataset ) {
+		foreach ( array( 'speakers', 'schedule', 'sponsors', 'exhibitors' ) as $dataset ) {
 			$path = $store->get_dashboard_json_path( $dataset . '-' . $this->event_id . '.json' );
 
 			if ( $path && file_exists( $path ) ) {
@@ -124,9 +124,105 @@ class EventSectionVisibilityTest extends WP_UnitTestCase {
 			'saved overview first'       => array( array( $overview, $tickets ), false ),
 			'saved tickets first'        => array( array( $tickets, $overview ), true ),
 			'saved dropdown order'       => array( array( $dropdown ), true ),
-			'no saved overview link'     => array( array( $tickets ), false ),
+			'no saved overview link'     => array( array( $tickets ), true ),
 			'dashboard tickets first'    => array( array(), true, array( $tickets, $overview ) ),
 			'custom overrides dashboard' => array( array( $overview, $tickets ), false, array( $tickets, $overview ) ),
+		);
+	}
+
+	/**
+	 * The event page follows the full menu, including dropdowns and custom sections.
+	 */
+	public function test_event_page_follows_saved_navigation_for_all_sections() {
+		wp_update_post(
+			array(
+				'ID'           => $this->event_id,
+				'post_content' => 'Event overview content.',
+			)
+		);
+		update_post_meta( $this->event_id, 'wpfa_event_ticket_widget_url', 'https://eventyay.com/e/test-event' );
+		update_post_meta( $this->event_id, 'wpfa_event_venue_information', 'Venue information.' );
+		update_post_meta(
+			$this->event_id,
+			'wpfa_event_custom_tabs',
+			array(
+				array(
+					'title'   => 'Travel',
+					'slug'    => 'travel',
+					'content' => 'Travel information.',
+				),
+			)
+		);
+		$this->write_dashboard_json( 'speakers', array( array( 'name' => 'Dashboard Speaker' ) ) );
+		$this->write_dashboard_json( 'exhibitors', array( array( 'name' => 'Test Exhibitor' ) ) );
+		$this->write_dashboard_json(
+			'sponsors',
+			array(
+				array(
+					'name'     => 'Test Group',
+					'sponsors' => array( array( 'name' => 'Test Sponsor' ) ),
+				),
+			)
+		);
+		$this->write_schedule_fixture();
+
+		update_post_meta(
+			$this->event_id,
+			'wpfa_event_custom_navigation',
+			Wpfaevent_Meta_Event::sanitize_custom_navigation(
+				array(
+					array(
+						'text' => 'Speakers',
+						'href' => '#wpfa-event-speakers-title',
+					),
+					array(
+						'text' => 'Exhibitors',
+						'href' => '#exhibitors',
+					),
+					array(
+						'text' => 'External link',
+						'href' => 'https://example.org/#sponsors',
+					),
+					array(
+						'text'  => 'Event details',
+						'type'  => 'dropdown',
+						'items' => array(
+							array(
+								'text' => 'Travel',
+								'href' => '#custom-section-travel',
+							),
+							array(
+								'text' => 'Tickets',
+								'href' => '#tickets',
+							),
+							array(
+								'text' => 'Overview',
+								'href' => '#about',
+							),
+						),
+					),
+					array(
+						'text' => 'Additional information',
+						'href' => '#additional-information',
+					),
+					array(
+						'text' => 'Alternate speaker link',
+						'href' => '#speakers',
+					),
+					array(
+						'text' => 'Schedule',
+						'href' => '#schedule-overview',
+					),
+				)
+			)
+		);
+
+		$output = $this->render_event_template();
+		preg_match_all( '/<section id="([^"]+)" class="wpfa-event-section /', $output, $matches );
+
+		$this->assertSame(
+			array( 'speakers', 'exhibitors', 'custom-section-travel', 'tickets', 'about', 'additional-information', 'schedule-overview', 'sponsors' ),
+			$matches[1]
 		);
 	}
 

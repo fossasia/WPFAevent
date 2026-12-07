@@ -69,13 +69,16 @@ class Wpfaevent_Event_Navigation_Helper {
 	}
 
 	/**
-	 * Check whether both section links appear in the selected menu with Tickets first.
+	 * Order rendered sections by the first matching anchor in the selected menu.
 	 *
+	 * Sections without a menu item retain their default relative order at the end.
+	 *
+	 * @param array<string, string>            $sections         Rendered HTML keyed by section anchor.
 	 * @param array<int, array<string, mixed>> $navigation_items Resolved menu items.
-	 * @return bool Whether Overview should follow Tickets.
+	 * @return array<string, string>
 	 */
-	public static function tickets_precede_overview( $navigation_items ) {
-		$hrefs = array();
+	public static function order_sections( $sections, $navigation_items ) {
+		$ordered = array();
 		foreach ( $navigation_items as $item ) {
 			if ( empty( $item['text'] ) ) {
 				continue;
@@ -85,16 +88,18 @@ class Wpfaevent_Event_Navigation_Helper {
 				? $item['items']
 				: array( $item );
 			foreach ( $links as $link ) {
-				if ( ! empty( $link['text'] ) && ! empty( $link['href'] ) && is_string( $link['href'] ) ) {
-					$hrefs[] = self::normalize_href( $link['href'] );
+				if ( empty( $link['text'] ) || empty( $link['href'] ) || ! is_string( $link['href'] ) ) {
+					continue;
+				}
+
+				$href = self::normalize_href( $link['href'] );
+				if ( isset( $sections[ $href ] ) ) {
+					$ordered[ $href ] = $sections[ $href ];
 				}
 			}
 		}
 
-		$tickets_position  = array_search( '#tickets', $hrefs, true );
-		$overview_position = array_search( '#about', $hrefs, true );
-
-		return false !== $tickets_position && false !== $overview_position && $tickets_position < $overview_position;
+		return $ordered + $sections;
 	}
 
 	/**
