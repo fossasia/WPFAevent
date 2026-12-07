@@ -174,9 +174,9 @@ class Wpfaevent_Event_Dashboard_Data {
 				'event_id'         => sanitize_text_field( get_post_meta( $event_id, '_wpfa_eventyay_event_id', true ) ),
 				'organizer_slug'   => sanitize_text_field( get_post_meta( $event_id, '_wpfa_eventyay_organizer_slug', true ) ),
 				'event_slug'       => sanitize_text_field( get_post_meta( $event_id, '_wpfa_eventyay_event_slug', true ) ),
-				'last_imported_at' => $this->format_meta_datetime( get_post_meta( $event_id, '_wpfa_eventyay_last_imported_at', true ) ),
-				'last_synced_at'   => $this->format_meta_datetime( get_post_meta( $event_id, '_wpfa_eventyay_last_synced_at', true ) ),
-				'last_program_at'  => $this->format_meta_datetime( get_post_meta( $event_id, '_wpfa_eventyay_speakers_synced_at', true ) ),
+				'last_imported_at' => $this->get_meta_datetime( get_post_meta( $event_id, '_wpfa_eventyay_last_imported_at', true ) ),
+				'last_synced_at'   => $this->get_meta_datetime( get_post_meta( $event_id, '_wpfa_eventyay_last_synced_at', true ) ),
+				'last_program_at'  => $this->get_meta_datetime( get_post_meta( $event_id, '_wpfa_eventyay_speakers_synced_at', true ) ),
 			),
 			'sync'       => array(
 				'status'           => $this->get_sync_status( $event_id ),
@@ -561,25 +561,56 @@ class Wpfaevent_Event_Dashboard_Data {
 	}
 
 	/**
-	 * Format stored sync/import timestamps.
+	 * Normalize a stored sync/import timestamp for display.
 	 *
 	 * @param mixed $value Raw meta value.
-	 * @return string
+	 * @return array<string, int|string>
 	 */
-	private function format_meta_datetime( $value ) {
+	private function get_meta_datetime( $value ) {
+		$timestamp = $this->parse_meta_timestamp( $value );
+
+		if ( ! $timestamp ) {
+			return array(
+				'timestamp' => 0,
+				'iso'       => '',
+				'site'      => '',
+			);
+		}
+
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$site   = wp_date( $format . ' T', $timestamp );
+
+		return array(
+			'timestamp' => $timestamp,
+			'iso'       => gmdate( 'c', $timestamp ),
+			'site'      => false !== $site ? $site : '',
+		);
+	}
+
+	/**
+	 * Parse a stored timestamp as UTC.
+	 *
+	 * @param mixed $value Raw meta value.
+	 * @return int Unix timestamp, or 0 when the value cannot be parsed.
+	 */
+	private function parse_meta_timestamp( $value ) {
 		if ( is_numeric( $value ) ) {
-			return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), absint( $value ) );
+			return absint( $value );
 		}
 
 		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
 
 		if ( '' === $value ) {
-			return '';
+			return 0;
 		}
 
-		$timestamp = strtotime( $value );
+		try {
+			$date = new DateTimeImmutable( $value, new DateTimeZone( 'UTC' ) );
+		} catch ( Exception $e ) {
+			return 0;
+		}
 
-		return $timestamp ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp ) : sanitize_text_field( $value );
+		return $date->getTimestamp();
 	}
 
 	/**
