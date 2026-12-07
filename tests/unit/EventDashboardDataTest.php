@@ -110,6 +110,35 @@ class EventDashboardDataTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Impossible calendar dates are rejected instead of being normalized.
+	 *
+	 * @return void
+	 */
+	public function test_impossible_calendar_date_returns_empty_value() {
+		update_post_meta( $this->event_id, '_wpfa_eventyay_last_synced_at', '2026-02-30 12:00:00' );
+
+		$datetime = $this->get_datetime( 'last_synced_at' );
+
+		$this->assertSame( '', $datetime['iso'] );
+	}
+
+	/**
+	 * Timestamps containing NUL bytes are rejected without aborting the dashboard.
+	 *
+	 * WordPress strips NUL bytes from post meta, so exercise the parser directly.
+	 *
+	 * @return void
+	 */
+	public function test_nul_byte_timestamp_is_rejected() {
+		$method = new ReflectionMethod( Wpfaevent_Event_Dashboard_Data::class, 'parse_meta_timestamp' );
+		$method->setAccessible( true );
+
+		$timestamp = $method->invoke( new Wpfaevent_Event_Dashboard_Data(), "2026-12-07\0 02:48:58" );
+
+		$this->assertSame( 0, $timestamp );
+	}
+
+	/**
 	 * Get one import timestamp from the dashboard data.
 	 *
 	 * @param string $key Import data key.

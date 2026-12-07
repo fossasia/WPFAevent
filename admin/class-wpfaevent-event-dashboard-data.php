@@ -600,13 +600,19 @@ class Wpfaevent_Event_Dashboard_Data {
 
 		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
 
-		if ( '' === $value ) {
+		if ( '' === $value || false !== strpos( $value, "\0" ) ) {
 			return 0;
 		}
 
 		try {
 			$date = new DateTimeImmutable( $value, new DateTimeZone( 'UTC' ) );
-		} catch ( Exception $e ) {
+		} catch ( Throwable $e ) {
+			return 0;
+		}
+
+		$parse_errors = DateTimeImmutable::getLastErrors();
+
+		if ( false !== $parse_errors && ( 0 < $parse_errors['warning_count'] || 0 < $parse_errors['error_count'] ) ) {
 			return 0;
 		}
 
