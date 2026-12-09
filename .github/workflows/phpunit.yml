@@ -68,14 +68,12 @@ jobs:
           coverage: none
           tools: composer
 
-      - name: Install MySQL client
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
-
       - name: Install PHP dependencies
         uses: ramsey/composer-install@v4
         with:
           composer-options: '--prefer-dist --optimize-autoloader --no-scripts'
 
+      # GitHub's hosted Ubuntu image already provides mysql and mysqladmin.
       - name: Install the WordPress test suite
         run: bash bin/install-wp-tests.sh wordpress_test root wordpress_test_password 127.0.0.1 latest
 
