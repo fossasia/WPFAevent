@@ -364,7 +364,17 @@ if ( $show_ticket_widget ) {
 			<?php include WPFAEVENT_PATH . 'public/partials/event-section-nav.php'; ?>
 		<?php endif; ?>
 
+		<?php
+		$event_sections = array();
+		if ( $show_about && '' !== trim( $about_content ) ) {
+			ob_start();
+			include WPFAEVENT_PATH . 'public/partials/event-overview.php';
+			$event_sections['#about'] = (string) ob_get_clean();
+		}
+		?>
+
 		<?php if ( $show_ticket_section ) : ?>
+			<?php ob_start(); ?>
 			<section id="tickets" class="wpfa-event-section wpfa-event-tickets" aria-labelledby="wpfa-event-tickets-title">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -422,25 +432,11 @@ if ( $show_ticket_widget ) {
 					</div>
 				</div>
 			</section>
-		<?php endif; ?>
-
-		<?php if ( $show_about && '' !== trim( $about_content ) ) : ?>
-			<section id="about" class="wpfa-event-section wpfa-event-about" aria-labelledby="wpfa-event-about-title">
-				<div class="container">
-					<div class="wpfa-event-section-layout">
-						<header class="wpfa-event-section-label">
-							<p><?php esc_html_e( 'Overview', 'wpfaevent' ); ?></p>
-							<h2 id="wpfa-event-about-title"><?php esc_html_e( 'About this event', 'wpfaevent' ); ?></h2>
-						</header>
-						<div class="wpfa-event-rich-text" itemprop="description">
-							<?php echo wp_kses_post( wpautop( $about_content ) ); ?>
-						</div>
-					</div>
-				</div>
-			</section>
+			<?php $event_sections['#tickets'] = (string) ob_get_clean(); ?>
 		<?php endif; ?>
 
 		<?php if ( $has_speakers ) : ?>
+			<?php ob_start(); ?>
 			<section id="speakers" class="wpfa-event-section wpfa-event-speakers" aria-labelledby="wpfa-event-speakers-title">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -554,9 +550,11 @@ if ( $show_ticket_widget ) {
 					<?php endif; ?>
 				</div>
 			</section>
+			<?php $event_sections['#speakers'] = (string) ob_get_clean(); ?>
 		<?php endif; ?>
 
 		<?php if ( $has_schedule ) : ?>
+			<?php ob_start(); ?>
 			<section id="schedule-overview" class="wpfa-event-section wpfa-event-schedule" aria-labelledby="wpfa-event-schedule-title">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -890,9 +888,11 @@ if ( $show_ticket_widget ) {
 					</div>
 				</div>
 			</section>
+			<?php $event_sections['#schedule-overview'] = (string) ob_get_clean(); ?>
 		<?php endif; ?>
 
 		<?php if ( '' !== trim( wp_strip_all_tags( $venue_information . $transportation_information . $hotel_information ) ) ) : ?>
+			<?php ob_start(); ?>
 			<section id="additional-information" class="wpfa-event-section wpfa-event-additional-information" aria-labelledby="wpfa-event-additional-information-title">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -924,6 +924,7 @@ if ( $show_ticket_widget ) {
 					</div>
 				</div>
 			</section>
+			<?php $event_sections['#additional-information'] = (string) ob_get_clean(); ?>
 		<?php endif; ?>
 
 		<?php foreach ( $custom_tabs as $custom_tab ) : ?>
@@ -934,6 +935,7 @@ if ( $show_ticket_widget ) {
 
 			$custom_tab_title_id = 'wpfa-event-custom-tab-' . sanitize_html_class( $custom_tab['slug'] ) . '-title';
 			?>
+			<?php ob_start(); ?>
 			<section id="custom-section-<?php echo esc_attr( $custom_tab['slug'] ); ?>" class="wpfa-event-section wpfa-event-custom-tab" aria-labelledby="<?php echo esc_attr( $custom_tab_title_id ); ?>">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -946,9 +948,11 @@ if ( $show_ticket_widget ) {
 					</div>
 				</div>
 			</section>
+			<?php $event_sections[ '#custom-section-' . $custom_tab['slug'] ] = (string) ob_get_clean(); ?>
 		<?php endforeach; ?>
 
 		<?php if ( $show_sponsors && ! empty( $visible_sponsor_groups ) ) : ?>
+			<?php ob_start(); ?>
 			<section id="sponsors" class="wpfa-event-section wpfa-event-sponsors" aria-labelledby="wpfa-event-sponsors-title">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -996,9 +1000,11 @@ if ( $show_ticket_widget ) {
 					</div>
 				</div>
 			</section>
+			<?php $event_sections['#sponsors'] = (string) ob_get_clean(); ?>
 		<?php endif; ?>
 
 		<?php if ( $show_exhibitors && ! empty( $visible_exhibitors ) ) : ?>
+			<?php ob_start(); ?>
 			<section id="exhibitors" class="wpfa-event-section wpfa-event-exhibitors" aria-labelledby="wpfa-event-exhibitors-title">
 				<div class="container">
 					<div class="wpfa-event-section-head">
@@ -1048,7 +1054,13 @@ if ( $show_ticket_widget ) {
 					</div>
 				</div>
 			</section>
+			<?php $event_sections['#exhibitors'] = (string) ob_get_clean(); ?>
 		<?php endif; ?>
+		<?php
+		foreach ( Wpfaevent_Event_Navigation_Helper::order_sections( $event_sections, $wpfa_event_nav_items ) as $section_html ) {
+			echo $section_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in each section before buffering.
+		}
+		?>
 	</main>
 
 	<?php require WPFAEVENT_PATH . 'public/partials/footer.php'; ?>

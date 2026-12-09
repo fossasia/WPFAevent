@@ -69,6 +69,40 @@ class Wpfaevent_Event_Navigation_Helper {
 	}
 
 	/**
+	 * Order rendered sections by the first matching anchor in the selected menu.
+	 *
+	 * Sections without a menu item retain their default relative order at the end.
+	 *
+	 * @param array<string, string>            $sections         Rendered HTML keyed by section anchor.
+	 * @param array<int, array<string, mixed>> $navigation_items Resolved menu items.
+	 * @return array<string, string>
+	 */
+	public static function order_sections( $sections, $navigation_items ) {
+		$ordered = array();
+		foreach ( $navigation_items as $item ) {
+			if ( empty( $item['text'] ) ) {
+				continue;
+			}
+
+			$links = isset( $item['type'] ) && 'dropdown' === $item['type'] && ! empty( $item['items'] ) && is_array( $item['items'] )
+				? $item['items']
+				: array( $item );
+			foreach ( $links as $link ) {
+				if ( empty( $link['text'] ) || empty( $link['href'] ) || ! is_string( $link['href'] ) ) {
+					continue;
+				}
+
+				$href = self::normalize_href( $link['href'] );
+				if ( isset( $sections[ $href ] ) ) {
+					$ordered[ $href ] = $sections[ $href ];
+				}
+			}
+		}
+
+		return $ordered + $sections;
+	}
+
+	/**
 	 * Determine whether a navigation target should be shown.
 	 *
 	 * @since 1.0.0
