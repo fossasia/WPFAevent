@@ -568,7 +568,9 @@ class Wpfaevent_Event_Dashboard_Data {
 	 */
 	private function format_meta_datetime( $value ) {
 		if ( is_numeric( $value ) ) {
-			return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), absint( $value ) );
+			$formatted = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), absint( $value ) );
+			$timezone  = wp_date( 'T', absint( $value ) );
+			return $formatted . ' ' . $timezone;
 		}
 
 		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
@@ -579,7 +581,13 @@ class Wpfaevent_Event_Dashboard_Data {
 
 		$timestamp = strtotime( $value );
 
-		return $timestamp ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp ) : sanitize_text_field( $value );
+		if ( ! $timestamp ) {
+			return sanitize_text_field( $value );
+		}
+
+		$formatted = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
+		$timezone  = wp_date( 'T', $timestamp );
+		return $formatted . ' ' . $timezone;
 	}
 
 	/**
