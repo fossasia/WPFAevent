@@ -186,9 +186,33 @@ $custom_tab_count   = isset( $sections['custom_tab_count'] ) ? absint( $sections
 			<h2><?php esc_html_e( 'Import And Sync', 'wpfaevent' ); ?></h2>
 			<p><strong><?php esc_html_e( 'Source', 'wpfaevent' ); ?>:</strong> <?php echo esc_html( ! empty( $import['source'] ) ? $import['source'] : __( 'Unknown', 'wpfaevent' ) ); ?></p>
 			<p><strong><?php esc_html_e( 'Status', 'wpfaevent' ); ?>:</strong> <?php echo esc_html( ! empty( $sync['status'] ) ? $sync['status'] : __( 'Unknown', 'wpfaevent' ) ); ?></p>
-			<p><strong><?php esc_html_e( 'Last imported', 'wpfaevent' ); ?>:</strong> <?php echo esc_html( ! empty( $import['last_imported_at'] ) ? $import['last_imported_at'] : __( 'Never', 'wpfaevent' ) ); ?></p>
-			<p><strong><?php esc_html_e( 'Last synchronized', 'wpfaevent' ); ?>:</strong> <?php echo esc_html( ! empty( $import['last_synced_at'] ) ? $import['last_synced_at'] : __( 'Never', 'wpfaevent' ) ); ?></p>
-			<p><strong><?php esc_html_e( 'Last speaker/session sync', 'wpfaevent' ); ?>:</strong> <?php echo esc_html( ! empty( $import['last_program_at'] ) ? $import['last_program_at'] : __( 'Never', 'wpfaevent' ) ); ?></p>
+			<?php
+			$time_rows = array(
+				'last_imported_at' => __( 'Last imported', 'wpfaevent' ),
+				'last_synced_at'   => __( 'Last synchronized', 'wpfaevent' ),
+				'last_program_at'  => __( 'Last speaker/session sync', 'wpfaevent' ),
+			);
+
+			foreach ( $time_rows as $time_key => $time_label ) :
+				$time_data = isset( $import[ $time_key ] ) && is_array( $import[ $time_key ] ) ? $import[ $time_key ] : array();
+				$iso_time  = isset( $time_data['iso'] ) ? (string) $time_data['iso'] : '';
+				$site_time = isset( $time_data['site'] ) ? (string) $time_data['site'] : '';
+				?>
+				<p>
+					<strong><?php echo esc_html( $time_label ); ?>:</strong>
+					<?php if ( '' !== $iso_time ) : ?>
+						<time
+							class="wpfaevent-local-time"
+							datetime="<?php echo esc_attr( $iso_time ); ?>"
+							data-site-time="<?php echo esc_attr( $site_time ); ?>"
+							title="<?php echo esc_attr( $site_time ); ?>">
+							<?php echo esc_html( $site_time ); ?>
+						</time>
+					<?php else : ?>
+						<?php esc_html_e( 'Never', 'wpfaevent' ); ?>
+					<?php endif; ?>
+				</p>
+			<?php endforeach; ?>
 			<?php if ( ! empty( $sync['can_sync'] ) ) : ?>
 				<form method="post" action="<?php echo esc_url( $sync_action_url ); ?>" class="wpfaevent-sync-form" data-sync-form data-ajax-url="<?php echo esc_url( $sync_ajax_url ); ?>">
 					<input type="hidden" name="action" value="wpfaevent_sync_event_dashboard">
@@ -822,6 +846,30 @@ document.addEventListener('DOMContentLoaded', function () {
 			});
 		});
 	}
+
+	// Show import and sync timestamps in the visitor's local timezone.
+	document.querySelectorAll('time.wpfaevent-local-time').forEach(function (timeElement) {
+		const date = new Date(timeElement.getAttribute('datetime'));
+
+		if (Number.isNaN(date.getTime())) {
+			return;
+		}
+
+		try {
+			timeElement.textContent = new Intl.DateTimeFormat(undefined, {
+				year: 'numeric',
+				month: 'short',
+				day: 'numeric',
+				hour: 'numeric',
+				minute: '2-digit',
+				timeZoneName: 'short'
+			}).format(date);
+		} catch (error) {
+			return;
+		}
+
+		timeElement.title = timeElement.dataset.siteTime || '';
+	});
 
 	// Inline Editor Logic
 	document.body.addEventListener('click', function (e) {
