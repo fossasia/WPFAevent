@@ -568,18 +568,32 @@ class Wpfaevent_Event_Dashboard_Data {
 	 */
 	private function format_meta_datetime( $value ) {
 		if ( is_numeric( $value ) ) {
-			return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), absint( $value ) );
+			$timestamp = absint( $value );
+		} else {
+			$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+
+			if ( '' === $value ) {
+				return '';
+			}
+
+			$date = date_create_immutable( $value, new DateTimeZone( 'UTC' ) );
+
+			if ( false === $date ) {
+				return sanitize_text_field( $value );
+			}
+
+			$timestamp = $date->getTimestamp();
 		}
 
-		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+		$format    = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$formatted = wp_date( $format, $timestamp );
 
-		if ( '' === $value ) {
-			return '';
+		// Add the zone only if the format does not already print one.
+		if ( ! preg_match( PHP_VERSION_ID >= 80000 ? '/[TeOPpcr]/' : '/[TeOPcr]/', preg_replace( '/\\\\./', '', $format ) ) ) {
+			$formatted .= ' ' . wp_date( 'T', $timestamp );
 		}
 
-		$timestamp = strtotime( $value );
-
-		return $timestamp ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp ) : sanitize_text_field( $value );
+		return $formatted;
 	}
 
 	/**
