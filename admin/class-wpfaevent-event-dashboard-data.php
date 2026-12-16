@@ -589,7 +589,7 @@ class Wpfaevent_Event_Dashboard_Data {
 		$formatted = wp_date( $format, $timestamp );
 
 		// Add the zone only if the format does not already print one.
-		if ( ! preg_match( PHP_VERSION_ID >= 80000 ? '/[TeOPp]/' : '/[TeOP]/', preg_replace( '/\\\\./', '', $format ) ) ) {
+		if ( ! preg_match( PHP_VERSION_ID >= 80000 ? '/[TeOPpcr]/' : '/[TeOPcr]/', preg_replace( '/\\\\./', '', $format ) ) ) {
 			$formatted .= ' ' . wp_date( 'T', $timestamp );
 		}
 
