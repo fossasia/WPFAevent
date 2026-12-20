@@ -20,7 +20,9 @@ TARGET_FILE=/tmp/.wpfaevent-wp-target
 ensure_composer_deps() {
 	if [ ! -f vendor/autoload.php ] || [ composer.lock -nt vendor/composer/installed.json ]; then
 		echo "Installing PHP dependencies from composer.lock..."
-		composer install --no-interaction --no-progress --prefer-dist
+		# Composer caps each download at max(default_socket_timeout, 300) seconds;
+		# raise it so large packages (PHPStan is ~29 MB) finish on slow connections.
+		php -d default_socket_timeout=3600 "$(command -v composer)" install --no-interaction --no-progress --prefer-dist
 		touch vendor/composer/installed.json
 	fi
 }
