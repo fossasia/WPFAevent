@@ -6,39 +6,36 @@ JavaScript tooling is optional. Run npm commands only when `package.json` is pre
 
 ## Setup
 
-- Direct / Host: `composer install` (`npm install` if JavaScript tooling is needed)
-- Docker: No local PHP/MySQL required; `docker compose run --rm test` runs tools in an isolated PHP 8.2 container.
+- Host: `composer install` (`npm install` if JavaScript tooling is needed)
+- Docker (needs only Docker + Compose v2): no setup step; the `tools` and `test` containers install dependencies from `composer.lock` / `package-lock.json` on first use. Details and versions: README → Local Development.
 
 ## Run the tests
 
-- Direct / Host:
+- Host:
   - `composer test`                               # full PHPUnit suite
   - `composer test -- --testsuite Unit`           # unit tests only
   - `composer test -- --testsuite Integration`    # integration tests only (needs local WP test env)
   - `composer setup-tests`                        # bootstrap the local WordPress test DB (bin/install-wp-tests.sh)
-- Docker:
-  - `docker compose run --rm test`                               # auto-bootstraps test DB and runs PHPUnit
+- Docker (starts MySQL; prepares the WordPress test library and the `wordpress_test` DB on first run):
+  - `docker compose run --rm test`
   - `docker compose run --rm test composer test -- --testsuite Unit`
   - `docker compose run --rm test composer test -- --testsuite Integration`
 
 ## Lint & static analysis
 
-- Direct / Host:
+- Host:
   - `composer phpcs`            # WordPress Coding Standards (phpcs.xml)
   - `composer phpcbf`           # auto-fix PHPCS violations
   - `composer phpstan`          # static analysis (phpstan.neon.dist)
   - `npm run lint`              # ESLint (only if package.json is present)
   - `npm run format`            # Prettier (only if package.json is present)
   - `npm run check`             # lint + phpcs + phpstan (only if package.json is present)
-- Docker:
-  - `docker compose run --rm test composer phpcs`
-  - `docker compose run --rm test composer phpcbf`
-  - `docker compose run --rm test composer phpstan`
+- Docker (no database): prefix any command above with `docker compose run --rm tools`, e.g. `docker compose run --rm tools npm run check`.
 
-## Local WordPress Environment (Optional)
+## Local WordPress site (optional, manual testing only)
 
-- Start local WordPress & DB: `docker compose --profile site up -d` (accessible at `http://localhost:8080`)
-- Stop and reset: `docker compose --profile site down -v`
+- Start: `docker compose --profile site up -d` → `http://localhost:8080` (settings in `.env`, see `.env.example`)
+- Reset the site and test databases: `docker compose --profile site down -v` (add `--profile test --profile tools` to also delete the caches)
 
 ## Where things live
 

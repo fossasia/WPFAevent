@@ -194,82 +194,105 @@ Event timezone behavior is deterministic:
 
 ### Option 1: Docker Setup (Recommended)
 
-Docker Compose provides a reproducible environment for running automated checks, PHPUnit test suites, and an optional full local WordPress environment.
+The only host requirement is [Docker Engine](https://docs.docker.com/engine/install/) 20.10+ with [Docker Compose](https://docs.docker.com/compose/install/) v2. Every service is opt-in, so each command starts only what it needs:
 
-#### Prerequisites & Runtime Specifications
+| Service | Started by | Purpose | Needs a database |
+|---|---|---|---|
+| `tools` | `docker compose run --rm tools …` | Composer and npm checks | No |
+| `test` | `docker compose run --rm test …` | PHPUnit (starts `db` automatically) | Yes |
+| `wordpress`, `wp-cli` | `docker compose --profile site up -d` | Optional site for manual testing | Yes |
 
-- [Docker Engine](https://docs.docker.com/engine/install/) (20.10+)
-- [Docker Compose](https://docs.docker.com/compose/install/) (v2+)
-- **PHP Runtime:** PHP 8.2 CLI / Apache with extensions `mysqli`, `pdo`, `pdo_mysql`, `zip`, `dom`, `mbstring`, `xml`, `xmlwriter`
-- **Database:** MySQL 8.0 (bound to `127.0.0.1` for local machine security)
-- **Test Framework:** PHPUnit with WordPress test suite (`WP_VERSION` defaults to `6.4`, configurable)
-- **Composer:** Composer 2.x
+#### Versions
 
-#### 1. Fast Checks & PHPUnit Tests (Default Workflow)
+| Component | Docker | GitHub Actions | Plugin requirement |
+|---|---|---|---|
+| PHP | 8.2 (CLI, Alpine; site: Apache) | 8.2 | 7.4+ |
+| PHP extensions | `mysqli`, `zip` + base image (`dom`, `mbstring`, `xml`, `xmlwriter`, …) | `mysqli` | — |
+| Composer | 2.x | 2.x | — |
+| Node.js / npm | 24 / 11 | 24 | — |
+| MySQL | 8.0 | 8.0 | — |
+| WordPress test library | `latest` (set `WP_VERSION` to pin) | `latest` | 5.8+ |
 
-You do **not** need to start a full WordPress website to run tests or code quality checks. The isolated `test` container automatically manages Composer dependencies, bootstraps an isolated `wordpress_test` database, and caches test libraries in `test_cache`:
+The development versions are newer than the plugin's minimum requirements; they match CI so that local results match the pull request checks.
+
+#### First-time setup (optional)
 
 ```bash
-# Run PHPUnit test suite (auto-bootstraps test database on first run)
-docker compose run --rm test
+cp .env.example .env
+```
 
-# Run a specific test suite
+All settings have defaults. On Linux, set `HOST_UID` and `HOST_GID` in `.env` to the output of `id -u` and `id -g` if they are not `1000`, so files the containers write into your checkout belong to you.
+
+#### Checks (no database)
+
+Dependencies are installed from `composer.lock` and `package-lock.json` on the first run, and again whenever a lockfile changes.
+
+| CI check | Docker command |
+|---|---|
+| ESLint | `docker compose run --rm tools npm run lint` |
+| PHPCS | `docker compose run --rm tools composer phpcs` |
+| PHPStan | `docker compose run --rm tools composer phpstan` |
+| All of the above | `docker compose run --rm tools npm run check` |
+
+```bash
+docker compose run --rm tools composer phpcbf   # auto-fix PHPCS violations
+docker compose run --rm tools npm run format    # format JS/JSON with Prettier
+docker compose run --rm tools                   # shell with php, composer, node and npm
+```
+
+#### PHPUnit tests
+
+```bash
+docker compose run --rm test                                              # full suite
 docker compose run --rm test composer test -- --testsuite Unit
 docker compose run --rm test composer test -- --testsuite Integration
-
-# Run WordPress Coding Standards (PHPCS)
-docker compose run --rm test composer phpcs
-
-# Auto-fix coding standard violations (PHPCBF)
-docker compose run --rm test composer phpcbf
-
-# Run static analysis (PHPStan)
-docker compose run --rm test composer phpstan
-
-# Pin a specific WordPress version for tests (optional, defaults to latest)
-WP_VERSION=6.4 docker compose run --rm test
+WP_VERSION=6.6 docker compose run --rm test                               # another WordPress version
 ```
 
-#### 2. Optional: Full WordPress Site (Manual Testing)
+The first run downloads WordPress and its test library with `composer setup-tests` (`bin/install-wp-tests.sh`) and creates the `wordpress_test` database, which is separate from the site's database. Later runs reuse them. Changing `WP_VERSION` prepares everything again from scratch.
 
-If you need a running WordPress instance to test admin pages, Gutenberg blocks, or frontend templates in your browser, opt-in to the `site` profile:
+#### Optional: WordPress site for manual testing
+
+Use this to check admin pages, blocks and templates in a browser. It is not needed for the checks or tests above.
 
 ```bash
-# 1. Copy the example configuration (optional)
-cp .env.example .env
-
-# 2. Start the site and database
 docker compose --profile site up -d
-
-# 3. Stream initialization logs until WordPress is ready
-docker compose --profile site logs -f wp-cli
+docker compose --profile site logs -f wp-cli     # wait for "WordPress is ready"
 ```
 
-Once initialized:
-- **Site Frontend:** [http://localhost:8080](http://localhost:8080)
-- **Admin Dashboard:** [http://localhost:8080/wp-admin](http://localhost:8080/wp-admin) (Username: `admin`, Password set via `WP_ADMIN_PASSWORD` in `.env`, defaults to `admin`)
-- **Plugin Settings:** Navigate to **Settings → Event Plugin**
+- Site: <http://localhost:8080>, admin: <http://localhost:8080/wp-admin> (`admin` / `admin` unless changed in `.env`)
+- Plugin settings: **WPFAEvent → Settings** in the admin menu
+- Your checkout is mounted as the plugin, so code changes apply on reload.
+- WP-CLI: `docker compose --profile site run --rm wp-cli wp plugin list` (or e.g. `wp wpfa import`)
+- Set `WORDPRESS_DEBUG_LOG=1` in `.env` to write `wp-content/debug.log`; web access to it is blocked.
 
-To run WP-CLI commands against the local site container:
-```bash
-docker compose --profile site run --rm wp-cli wp <command>
+#### Performance
 
-# Example: Check active plugins
-docker compose --profile site run --rm wp-cli wp plugin list
+Measured on Linux (Docker Engine, Compose v5):
 
-# Example: Run Eventyay import
-docker compose --profile site run --rm wp-cli wp wpfa import
-```
+| What | Result |
+|---|---|
+| `wpfaevent-tools:local` image | 331 MB. The first build downloads the base images and Alpine packages, so its time depends on your connection. |
+| Container overhead per `tools` command | About 0.7 s once the image exists; no other services start |
+| `npm run check` (ESLint + PHPCS + PHPStan) | About 40 s with dependencies installed |
+| Full PHPUnit suite | About 6 minutes, after a one-time download of WordPress and its test library |
+| First start of MySQL | Up to about 2 minutes while it initializes a new volume; later starts take seconds |
 
-#### 3. Security, Caches & Troubleshooting
+#### Caches, stopping and cleaning up
 
-- **Local Network Isolation:** Exposed ports (`8080`, `3306`) bind strictly to `127.0.0.1` by default to prevent LAN access.
-- **Credential Protection:** Access to `.env` files and `debug.log` is blocked by Apache security configurations and `.htaccess`. Debug logging is disabled by default (`WORDPRESS_DEBUG_LOG=0`).
-- **Port Conflicts:** If `8080` or `3306` is already in use on your host, change `WORDPRESS_PORT` or `DB_PORT` in `.env`.
-- **Resetting the Environment:** To stop all containers and wipe test/database volumes for a clean start:
-  ```bash
-  docker compose --profile site down -v
-  ```
+- Composer and npm caches and the WordPress test library are kept in the `tools_cache` volume. `vendor/` and `node_modules/` are written into your checkout, as with a host setup.
+- Stop everything, keeping data: `docker compose --profile site --profile test stop`
+- Reset the site and its database: `docker compose --profile site down -v` (deletes this project's `db_data` and `wp_data` volumes, including the test database)
+- Reset everything, including the dependency caches and the WordPress test library: `docker compose --profile site --profile test --profile tools down -v`
+- Rebuild the image after `docker/Dockerfile` changes: `docker compose build tools`
+
+#### Troubleshooting
+
+- **`docker compose up` prints "no service selected":** every service is opt-in; use one of the commands above, e.g. `docker compose --profile site up -d` for the site.
+- **Port already in use:** change `WORDPRESS_PORT` or `DB_PORT` in `.env`. Both bind to `127.0.0.1` only. The site URL follows `WORDPRESS_PORT`, but WordPress stores it at install time: if the site is already installed, run `docker compose --profile site down -v` and start it again.
+- **Root-owned files in the checkout:** they were written by a container running as another user. Set `HOST_UID`/`HOST_GID` in `.env`, then remove the files with `docker compose run --rm --user 0 tools rm -rf vendor node_modules`.
+- **First test run is slow, or fails with a download error such as "Latest WordPress version could not be found":** the WordPress downloads show no progress and depend on your connection. Run the same command again; downloads that finished are kept.
+- **Database errors after changing `DB_*` settings:** MySQL applies them only when its volume is first created. Run `docker compose --profile site down -v` to recreate it.
 
 ---
 
@@ -311,27 +334,7 @@ Contributions are welcome!
 
 ### Development commands
 
-Commands can be run either inside the Docker container or directly on your host machine:
-
-#### Via Docker (No local PHP/Composer setup needed)
-
-```bash
-# Run the test suite (auto-bootstraps test environment on first run)
-docker compose run --rm test
-
-# Run specific test suites
-docker compose run --rm test composer test -- --testsuite Unit
-docker compose run --rm test composer test -- --testsuite Integration
-
-# Run code style checks (PHPCS)
-docker compose run --rm test composer phpcs
-
-# Auto-fix code style violations (PHPCBF)
-docker compose run --rm test composer phpcbf
-
-# Run static analysis (PHPStan)
-docker compose run --rm test composer phpstan
-```
+To run these without installing PHP, Composer or Node.js, use the Docker commands in [Local Development](#option-1-docker-setup-recommended).
 
 #### On Host Machine (Direct)
 
