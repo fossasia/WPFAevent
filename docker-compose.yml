@@ -1,0 +1,117 @@
+# WPFAevent development environment. Every service is opt-in:
+#
+#   docker compose run --rm tools <command>   Composer/npm checks, no database
+#   docker compose run --rm test [<command>]  PHPUnit with an isolated test database
+#   docker compose --profile site up -d       Optional WordPress site for manual testing
+#
+# Settings are read from .env (see .env.example); every one has a default.
+
+x-tools: &tools
+  build:
+    context: ./docker
+  image: wpfaevent-tools:local
+  # Run as the host user so files written to the checkout (vendor/, node_modules/,
+  # caches) are not owned by root.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  entrypoint: ["bash", "/app/docker/entrypoint.sh"]
+  volumes:
+    - ./:/app
+    - tools_cache:/tmp
+
+x-wordpress-db: &wordpress-db
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_NAME: ${DB_NAME:-wordpress_dev}
+  WORDPRESS_DB_USER: ${DB_USER:-wordpress}
+  WORDPRESS_DB_PASSWORD: ${DB_PASSWORD:-wordpress_pass}
+
+services:
+  db:
+    image: mysql:8.0
+    profiles: ["site", "test"]
+    command: ["--default-authentication-plugin=mysql_native_password"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_password}
+      MYSQL_DATABASE: ${DB_NAME:-wordpress_dev}
+      MYSQL_USER: ${DB_USER:-wordpress}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-wordpress_pass}
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      # The first start initializes a new data volume, which can take minutes.
+      start_period: 5m
+
+  # PHP 8.2 + Composer + Node.js 24, for checks that need no database.
+  tools:
+    <<: *tools
+    profiles: ["tools"]
+    command: ["bash"]
+
+  # Same image, plus the database that the WordPress test suite needs.
+  test:
+    <<: *tools
+    profiles: ["test"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WP_DB_HOST: db
+      WP_DB_USER: root
+      WP_DB_PASS: ${DB_ROOT_PASSWORD:-root_password}
+      WP_VERSION: ${WP_VERSION:-latest}
+    command: ["composer", "test"]
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    profiles: ["site"]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WORDPRESS_PORT:-8080}:80"
+    environment:
+      <<: *wordpress-db
+      WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-1}
+      WORDPRESS_DEBUG_LOG: ${WORDPRESS_DEBUG_LOG:-0}
+      # The image has no setting for WP_DEBUG_LOG, so define it from the variable above.
+      WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_DEBUG_LOG', filter_var( getenv( 'WORDPRESS_DEBUG_LOG' ), FILTER_VALIDATE_BOOLEAN ) );
+    volumes:
+      - wp_data:/var/www/html
+      - ./:/var/www/html/wp-content/plugins/wpfaevent
+      # Long syntax fails on a missing file instead of creating a root-owned directory.
+      - type: bind
+        source: ./docker/apache-security.conf
+        target: /etc/apache2/conf-enabled/wpfaevent-security.conf
+        read_only: true
+
+  # Installs WordPress and activates the plugin, then exits.
+  wp-cli:
+    image: wordpress:cli
+    profiles: ["site"]
+    user: "33:33" # www-data, the owner of the files in the wordpress image
+    working_dir: /var/www/html
+    depends_on:
+      wordpress:
+        condition: service_started
+    environment:
+      <<: *wordpress-db
+      WP_URL: ${WP_URL:-http://localhost:${WORDPRESS_PORT:-8080}}
+      WP_TITLE: ${WP_TITLE:-WPFAevent Dev}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-admin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-admin}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-admin@example.com}
+    volumes:
+      - wp_data:/var/www/html
+      - ./:/var/www/html/wp-content/plugins/wpfaevent
+    entrypoint: ["sh", "/var/www/html/wp-content/plugins/wpfaevent/docker/init-wp.sh"]
+
+volumes:
+  db_data:
+  wp_data:
+  tools_cache:

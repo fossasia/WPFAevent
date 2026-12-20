@@ -192,6 +192,112 @@ Event timezone behavior is deterministic:
 
 ## Local Development
 
+### Option 1: Docker Setup (Recommended)
+
+The only host requirement is [Docker Engine](https://docs.docker.com/engine/install/) 20.10+ with [Docker Compose](https://docs.docker.com/compose/install/) v2. Every service is opt-in, so each command starts only what it needs:
+
+| Service | Started by | Purpose | Needs a database |
+|---|---|---|---|
+| `tools` | `docker compose run --rm tools …` | Composer and npm checks | No |
+| `test` | `docker compose run --rm test …` | PHPUnit (starts `db` automatically) | Yes |
+| `wordpress`, `wp-cli` | `docker compose --profile site up -d` | Optional site for manual testing | Yes |
+
+#### Versions
+
+| Component | Docker | GitHub Actions | Plugin requirement |
+|---|---|---|---|
+| PHP | 8.2 (CLI, Alpine; site: Apache) | 8.2 | 7.4+ |
+| PHP extensions | `mysqli`, `zip` + base image (`dom`, `mbstring`, `xml`, `xmlwriter`, …) | `mysqli` | — |
+| Composer | 2.x | 2.x | — |
+| Node.js / npm | 24 / 11 | 24 | — |
+| MySQL | 8.0 | 8.0 | — |
+| WordPress test library | `latest` (set `WP_VERSION` to pin) | `latest` | 5.8+ |
+
+The development versions are newer than the plugin's minimum requirements; they match CI so that local results match the pull request checks.
+
+#### First-time setup (optional)
+
+```bash
+cp .env.example .env
+```
+
+All settings have defaults. On Linux, set `HOST_UID` and `HOST_GID` in `.env` to the output of `id -u` and `id -g` if they are not `1000`, so files the containers write into your checkout belong to you.
+
+#### Checks (no database)
+
+Dependencies are installed from `composer.lock` and `package-lock.json` on the first run, and again whenever a lockfile changes.
+
+| CI check | Docker command |
+|---|---|
+| ESLint | `docker compose run --rm tools npm run lint` |
+| PHPCS | `docker compose run --rm tools composer phpcs` |
+| PHPStan | `docker compose run --rm tools composer phpstan` |
+| All of the above | `docker compose run --rm tools npm run check` |
+
+```bash
+docker compose run --rm tools composer phpcbf   # auto-fix PHPCS violations
+docker compose run --rm tools npm run format    # format JS/JSON with Prettier
+docker compose run --rm tools                   # shell with php, composer, node and npm
+```
+
+#### PHPUnit tests
+
+```bash
+docker compose run --rm test                                              # full suite
+docker compose run --rm test composer test -- --testsuite Unit
+docker compose run --rm test composer test -- --testsuite Integration
+WP_VERSION=6.6 docker compose run --rm test                               # another WordPress version
+```
+
+The first run downloads WordPress and its test library with `composer setup-tests` (`bin/install-wp-tests.sh`) and creates the `wordpress_test` database, which is separate from the site's database. Later runs reuse them. Changing `WP_VERSION` prepares everything again from scratch.
+
+#### Optional: WordPress site for manual testing
+
+Use this to check admin pages, blocks and templates in a browser. It is not needed for the checks or tests above.
+
+```bash
+docker compose --profile site up -d
+docker compose --profile site logs -f wp-cli     # wait for "WordPress is ready"
+```
+
+- Site: <http://localhost:8080>, admin: <http://localhost:8080/wp-admin> (`admin` / `admin` unless changed in `.env`)
+- Plugin settings: **WPFAEvent → Settings** in the admin menu
+- Your checkout is mounted as the plugin, so code changes apply on reload.
+- WP-CLI: `docker compose --profile site run --rm wp-cli wp plugin list` (or e.g. `wp wpfa import`)
+- Set `WORDPRESS_DEBUG_LOG=1` in `.env` to write `wp-content/debug.log`; web access to it is blocked.
+
+#### Performance
+
+Measured on Linux (Docker Engine, Compose v5):
+
+| What | Result |
+|---|---|
+| `wpfaevent-tools:local` image | 331 MB. The first build downloads the base images and Alpine packages, so its time depends on your connection. |
+| Container overhead per `tools` command | About 0.7 s once the image exists; no other services start |
+| `npm run check` (ESLint + PHPCS + PHPStan) | About 40 s with dependencies installed |
+| Full PHPUnit suite | About 6 minutes, after a one-time download of WordPress and its test library |
+| First start of MySQL | Up to about 2 minutes while it initializes a new volume; later starts take seconds |
+
+#### Caches, stopping and cleaning up
+
+- Composer and npm caches and the WordPress test library are kept in the `tools_cache` volume. `vendor/` and `node_modules/` are written into your checkout, as with a host setup.
+- Stop everything, keeping data: `docker compose --profile site --profile test stop`
+- Reset the site and its database: `docker compose --profile site down -v` (deletes this project's `db_data` and `wp_data` volumes, including the test database)
+- Reset everything, including the dependency caches and the WordPress test library: `docker compose --profile site --profile test --profile tools down -v`
+- Rebuild the image after `docker/Dockerfile` changes: `docker compose build tools`
+
+#### Troubleshooting
+
+- **`docker compose up` prints "no service selected":** every service is opt-in; use one of the commands above, e.g. `docker compose --profile site up -d` for the site.
+- **Port already in use:** change `WORDPRESS_PORT` or `DB_PORT` in `.env`. Both bind to `127.0.0.1` only. The site URL follows `WORDPRESS_PORT`, but WordPress stores it at install time: if the site is already installed, run `docker compose --profile site down -v` and start it again.
+- **Root-owned files in the checkout:** they were written by a container running as another user. Set `HOST_UID`/`HOST_GID` in `.env`, then remove the files with `docker compose run --rm --user 0 tools rm -rf vendor node_modules`.
+- **First test run is slow, or fails with a download error such as "Latest WordPress version could not be found":** the WordPress downloads show no progress and depend on your connection. Run the same command again; downloads that finished are kept.
+- **Database errors after changing `DB_*` settings:** MySQL applies them only when its volume is first created. Run `docker compose --profile site down -v` to recreate it.
+
+---
+
+### Option 2: Manual Setup (Without Docker)
+
 1. Install WordPress locally (e.g., using LocalWP, Docker, or WP-CLI).
 2. Place this plugin in `wp-content/plugins/`.
 3. Activate it and navigate to **Settings → Event Plugin**.
@@ -227,6 +333,10 @@ Contributions are welcome!
 * Follow **WordPress PHP coding standards**
 
 ### Development commands
+
+To run these without installing PHP, Composer or Node.js, use the Docker commands in [Local Development](#option-1-docker-setup-recommended).
+
+#### On Host Machine (Direct)
 
 ```bash
 # Install dev dependencies
